@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CheckMate</title>
+  <style>
+    /* ── 리셋 & 변수 ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117;
+      --card: #1a1d27;
+      --card2: #222536;
+      --accent: #4f8ef7;
+      --accent2: #7c5fe6;
+      --success: #3ecf8e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --border: #2d3148;
+      --radius: 12px;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── 레이아웃 ─────────────────────────────────── */
+    header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 18px 28px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: .5px; }
+    header h1 span { color: var(--accent); }
+    .badge { background: var(--accent); color: #fff; font-size: .72rem;
+             padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr 320px;
+      gap: 20px;
+      padding: 20px 24px;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* ── 카드 ────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card-title {
+      font-size: .8rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px;
+      color: var(--muted); margin-bottom: 14px;
+    }
+
+    /* ── 폼 공통 ────────────────────────────────── */
+    .field { margin-bottom: 10px; }
+    label  { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
+    input[type=text], input[type=date], input[type=number] {
+      width: 100%; background: var(--card2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 11px; color: var(--text); font-size: .9rem;
+      outline: none; transition: border .2s;
+    }
+    input:focus { border-color: var(--accent); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 6px; padding: 9px 16px; border-radius: 8px; font-size: .85rem;
+      font-weight: 600; cursor: pointer; border: none; transition: opacity .15s, transform .1s;
+    }
+    .btn:hover { opacity: .88; } .btn:active { transform: scale(.97); }
+    .btn-primary  { background: var(--accent); color: #fff; }
+    .btn-success  { background: var(--success); color: #fff; }
+    .btn-warn     { background: var(--warn); color: #000; }
+    .btn-danger   { background: var(--danger); color: #fff; }
+    .btn-ghost    { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+    .btn-full     { width: 100%; margin-top: 6px; }
+
+    /* ── 에러/알림 배너 ──────────────────────────── */
+    .alert {
+      display: none; padding: 10px 14px; border-radius: 8px;
+      font-size: .82rem; margin-bottom: 10px; font-weight: 500;
+    }
+    .alert.show { display: block; }
+    .alert-error   { background: #3b1217; border: 1px solid var(--danger); color: #fca5a5; }
+    .alert-success { background: #0d2e1e; border: 1px solid var(--success); color: #6ee7b7; }
+
+    /* ── 태스크 리스트 ───────────────────────────── */
+    .task-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; }
+    .task-item {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px; cursor: default;
+    }
+    .task-item:hover { border-color: var(--accent); }
+    .task-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .task-title { font-size: .88rem; font-weight: 600; }
+    .task-dead  { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+    .progress-wrap { margin-top: 6px; }
+    .progress-bar-bg {
+      background: #2a2d40; border-radius: 99px; height: 6px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%; border-radius: 99px; transition: width .4s;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+    .progress-bar-fill.done { background: var(--success); }
+    .pct { font-size: .7rem; color: var(--muted); margin-top: 3px; text-align: right; }
+    .chip {
+      font-size: .68rem; padding: 2px 7px; border-radius: 99px; font-weight: 700;
+    }
+    .chip-done   { background: #0d2e1e; color: var(--success); }
+    .chip-active { background: #1a2740; color: var(--accent); }
+
+    /* ── 검색 결과 ───────────────────────────────── */
+    .search-results { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+
+    /* ── 캘린더 ──────────────────────────────────── */
+    .cal-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+    }
+    .cal-title  { font-size: 1.05rem; font-weight: 700; }
+    .cal-nav    { display: flex; gap: 6px; }
+    .cal-nav button {
+      background: var(--card2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 5px 12px; cursor: pointer; font-size: .85rem;
+      transition: border-color .15s;
+    }
+    .cal-nav button:hover { border-color: var(--accent); }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-day-name {
+      text-align: center; font-size: .7rem; font-weight: 700;
+      color: var(--muted); padding: 4px 0;
+    }
+    .cal-cell {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 5px; min-height: 68px;
+      cursor: pointer; transition: border-color .15s, background .15s;
+      position: relative;
+    }
+    .cal-cell:hover { border-color: var(--accent); background: #1e2235; }
+    .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-cell.today { border-color: var(--accent); }
+    .cal-day-num { font-size: .78rem; font-weight: 700; margin-bottom: 3px; }
+    .cal-day-num.sun { color: #f87171; }
+    .cal-day-num.sat { color: #60a5fa; }
+    .cal-task-dot {
+      font-size: .62rem; background: var(--accent); color: #fff;
+      border-radius: 4px; padding: 1px 4px; margin-top: 2px;
+      display: block; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; max-width: 100%;
+    }
+    .cal-task-dot.overdue { background: var(--danger); }
+
+    /* ── 모달 ────────────────────────────────────── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.6); z-index: 999;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 24px; min-width: 340px; max-width: 480px;
+      position: relative;
+    }
+    .modal h3 { font-size: 1rem; margin-bottom: 14px; }
+    .modal-close {
+      position: absolute; top: 14px; right: 14px;
+      background: none; border: none; color: var(--muted);
+      font-size: 1.2rem; cursor: pointer;
+    }
+    .modal-close:hover { color: var(--text); }
+    .modal-task-item {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px; margin-bottom: 8px;
+    }
+    .modal-task-item .task-title { font-size: .9rem; }
+
+    /* ── 차트 영역 ───────────────────────────────── */
+    #chart-img {
+      width: 100%; border-radius: 9px; display: none;
+      border: 1px solid var(--border);
+    }
+
+    /* ── 섹션 구분 ───────────────────────────────── */
+    .section-sep { height: 1px; background: var(--border); margin: 14px 0; }
+
+    /* ── 스크롤바 ────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Check<span>Mate</span></h1>
+  <span class="badge" id="total-badge">0개</span>
+  <span style="color:var(--muted);font-size:.82rem;margin-left:auto;" id="clock"></span>
+</header>
+
+<div class="layout">
+
+  <!-- ═══ 왼쪽 패널 ═══════════════════════════════ -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- 할 일 추가 -->
+    <div class="card">
+      <div class="card-title">할 일 추가</div>
+      <div id="add-alert" class="alert"></div>
+      <div class="field">
+        <label>제목</label>
+        <input type="text" id="add-title" placeholder="예) 수학 과제 제출" />
+      </div>
+      <div class="field">
+        <label>마감일</label>
+        <input type="date" id="add-deadline" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="addTodo()">+ 추가</button>
+    </div>
+
+    <!-- 달성률 갱신 -->
+    <div class="card">
+      <div class="card-title">달성률 갱신</div>
+      <div id="upd-alert" class="alert"></div>
+      <div class="field">
+        <label>제목</label>
+        <input type="text" id="upd-title" placeholder="제목을 입력하세요" />
+      </div>
+      <div class="field">
+        <label>달성률 (0~100)</label>
+        <input type="number" id="upd-rate" min="0" max="100" placeholder="0" />
+      </div>
+      <button class="btn btn-warn btn-full" onclick="updateProgress()">갱신</button>
+    </div>
+
+    <!-- 항목 수정 -->
+    <div class="card">
+      <div class="card-title">항목 수정 (인덱스)</div>
+      <div id="edit-alert" class="alert"></div>
+      <div class="field">
+        <label>인덱스</label>
+        <input type="number" id="edit-idx" min="0" placeholder="0" />
+      </div>
+      <div class="field">
+        <label>새 제목 (선택)</label>
+        <input type="text" id="edit-title" placeholder="변경하지 않으면 비워두기" />
+      </div>
+      <div class="field">
+        <label>새 마감일 (선택)</label>
+        <input type="date" id="edit-deadline" />
+      </div>
+      <div class="field">
+        <label>새 달성률 (선택)</label>
+        <input type="number" id="edit-progress" min="0" max="100" placeholder="" />
+      </div>
+      <button class="btn btn-ghost btn-full" onclick="editTodo()">수정 적용</button>
+    </div>
+
+  </div>
+
+  <!-- ═══ 가운데: 캘린더 + 차트 ═══════════════════ -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- 캘린더 -->
+    <div class="card">
+      <div class="cal-header">
+        <div class="cal-title" id="cal-label">2025년 1월</div>
+        <div class="cal-nav">
+          <button onclick="changeMonth(-1)">&#8249;</button>
+          <button onclick="goToday()">오늘</button>
+          <button onclick="changeMonth(1)">&#8250;</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="cal-grid">
+        <!-- JS로 채움 -->
+      </div>
+    </div>
+
+    <!-- 달성률 차트 -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
+        달성률 차트
+        <button class="btn btn-ghost" style="padding:5px 12px;font-size:.78rem;" onclick="loadChart()">새로고침</button>
+      </div>
+      <div id="chart-empty" style="color:var(--muted);font-size:.85rem;text-align:center;padding:24px 0;">
+        할 일을 추가하면 차트가 표시됩니다
+      </div>
+      <img id="chart-img" alt="달성률 차트" />
+    </div>
+
+  </div>
+
+  <!-- ═══ 오른쪽 패널 ═══════════════════════════════ -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- 검색 -->
+    <div class="card">
+      <div class="card-title">키워드 검색</div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="search-kw" placeholder="검색어" onkeydown="if(event.key==='Enter')searchTodo()" />
+        <button class="btn btn-primary" onclick="searchTodo()">검색</button>
+      </div>
+      <div id="search-results" class="search-results" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- 미완료 목록 -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;">
+        미완료 <span id="incomplete-count" style="color:var(--accent)">0</span>
+      </div>
+      <div id="incomplete-list" class="task-list">
+        <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:14px 0;">항목 없음</div>
+      </div>
+    </div>
+
+    <!-- 완료 목록 -->
+    <div class="card">
+      <div class="card-title" style="display:flex;justify-content:space-between;">
+        완료 <span id="completed-count" style="color:var(--success)">0</span>
+      </div>
+      <div id="completed-list" class="task-list">
+        <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:14px 0;">항목 없음</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ 날짜 클릭 모달 ═══════════════════════════════ -->
+<div class="modal-overlay" id="date-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">&#10005;</button>
+    <h3 id="modal-date-title">날짜 상세</h3>
+    <div id="modal-tasks"></div>
+  </div>
+</div>
+
+
+<script>
+  const API = '';   // 같은 origin
+  let calYear, calMonth;
+
+  // ── 시계 ────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent =
+      now.toLocaleDateString('ko-KR', {year:'numeric',month:'long',day:'numeric',weekday:'short'}) +
+      '  ' + now.toLocaleTimeString('ko-KR');
+  }
+  updateClock(); setInterval(updateClock, 1000);
+
+  // ── 초기화 ───────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    const now = new Date();
+    calYear  = now.getFullYear();
+    calMonth = now.getMonth() + 1;
+    refreshAll();
+    setInterval(refreshAll, 15000);
+  });
+
+  async function refreshAll() {
+    await loadTodos();
+    await loadCalendar();
+    await loadChart();
+  }
+
+  // ── 유틸 ────────────────────────────────────────
+  function showAlert(id, msg, type='error') {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.className = `alert show alert-${type}`;
+    setTimeout(() => { el.className = 'alert'; }, 4000);
+  }
+
+  function taskCard(t, idx, isDone) {
+    const fillClass = isDone ? 'done' : '';
+    return `
+      <div class="task-item">
+        <div class="task-row">
+          <span class="task-title">${escHtml(t.title)}</span>
+          <span class="chip ${isDone ? 'chip-done' : 'chip-active'}">${isDone ? '완료' : '진행'}</span>
+        </div>
+        <div class="task-dead">마감: ${t.deadline || '미설정'} &nbsp;|&nbsp; 인덱스: ${idx}</div>
+        <div class="progress-wrap">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill ${fillClass}" style="width:${t.progress}%"></div>
+          </div>
+          <div class="pct">${t.progress}%</div>
+        </div>
+      </div>`;
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── 할 일 불러오기 ───────────────────────────────
+  async function loadTodos() {
+    const res = await fetch(`${API}/api/todos`);
+    const data = await res.json();
+
+    const inc = data.incomplete;
+    const com = data.completed;
+    const total = inc.length + com.length;
+
+    document.getElementById('total-badge').textContent = total + '개';
+    document.getElementById('incomplete-count').textContent = inc.length;
+    document.getElementById('completed-count').textContent  = com.length;
+
+    const incEl = document.getElementById('incomplete-list');
+    const comEl = document.getElementById('completed-list');
+
+    incEl.innerHTML = inc.length === 0
+      ? '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:14px 0;">항목 없음</div>'
+      : inc.map((t, i) => taskCard(t, i, false)).join('');
+
+    comEl.innerHTML = com.length === 0
+      ? '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:14px 0;">항목 없음</div>'
+      : com.map((t, i) => taskCard(t, inc.length + i, true)).join('');
+  }
+
+  // ── 할 일 추가 ───────────────────────────────────
+  async function addTodo() {
+    const title    = document.getElementById('add-title').value.trim();
+    const deadline = document.getElementById('add-deadline').value;
+    if (!title)    { showAlert('add-alert', '제목을 입력하세요.'); return; }
+    if (!deadline) { showAlert('add-alert', '마감일을 선택하세요.'); return; }
+
+    const res = await fetch(`${API}/api/add`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({title, deadline}),
+    });
+    const data = await res.json();
+    if (!res.ok) { showAlert('add-alert', data.detail || '오류'); return; }
+
+    showAlert('add-alert', `'${title}' 추가 완료!`, 'success');
+    document.getElementById('add-title').value    = '';
+    document.getElementById('add-deadline').value = '';
+    refreshAll();
+  }
+
+  // ── 달성률 갱신 ──────────────────────────────────
+  async function updateProgress() {
+    const title    = document.getElementById('upd-title').value.trim();
+    const new_rate = parseInt(document.getElementById('upd-rate').value);
+    if (!title) { showAlert('upd-alert', '제목을 입력하세요.'); return; }
+    if (isNaN(new_rate)) { showAlert('upd-alert', '달성률을 입력하세요.'); return; }
+
+    const res = await fetch(`${API}/api/update_progress`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({title, new_rate}),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      // ValueError 포함 400 → 에러 배너 표시
+      showAlert('upd-alert', data.detail || 'ValueError: 오류 발생');
+      return;
+    }
+    showAlert('upd-alert', data.message, 'success');
+    document.getElementById('upd-title').value = '';
+    document.getElementById('upd-rate').value  = '';
+    refreshAll();
+  }
+
+  // ── 항목 수정 ────────────────────────────────────
+  async function editTodo() {
+    const index        = parseInt(document.getElementById('edit-idx').value);
+    const new_title    = document.getElementById('edit-title').value.trim()    || null;
+    const new_deadline = document.getElementById('edit-deadline').value        || null;
+    const pv           = document.getElementById('edit-progress').value;
+    const new_progress = pv !== '' ? parseInt(pv) : null;
+
+    if (isNaN(index)) { showAlert('edit-alert', '인덱스를 입력하세요.'); return; }
+
+    const res = await fetch(`${API}/api/edit`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({index, new_title, new_deadline, new_progress}),
+    });
+    const data = await res.json();
+    if (!res.ok) { showAlert('edit-alert', data.detail || '오류'); return; }
+    showAlert('edit-alert', '수정 완료!', 'success');
+    document.getElementById('edit-title').value    = '';
+    document.getElementById('edit-deadline').value = '';
+    document.getElementById('edit-progress').value = '';
+    refreshAll();
+  }
+
+  // ── 키워드 검색 ──────────────────────────────────
+  async function searchTodo() {
+    const kw = document.getElementById('search-kw').value.trim();
+    if (!kw) return;
+
+    const res  = await fetch(`${API}/api/search?keyword=${encodeURIComponent(kw)}`);
+    const data = await res.json();
+    const el   = document.getElementById('search-results');
+
+    if (!data.results || data.results.length === 0) {
+      el.innerHTML = `<div style="color:var(--muted);font-size:.82rem;">'${escHtml(kw)}' 검색 결과 없음</div>`;
+      return;
+    }
+    el.innerHTML = data.results.map(t => `
+      <div class="task-item">
+        <div class="task-row">
+          <span class="task-title">${escHtml(t.title)}</span>
+          <span class="chip ${t.status==='완료'?'chip-done':'chip-active'}">${t.status}</span>
+        </div>
+        <div class="task-dead">마감: ${t.deadline}</div>
+        <div class="progress-wrap">
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill ${t.status==='완료'?'done':''}" style="width:${t.progress}%"></div>
+          </div>
+          <div class="pct">${t.progress}%</div>
+        </div>
+      </div>`).join('');
+  }
+
+  // ── 차트 ─────────────────────────────────────────
+  async function loadChart() {
+    const img   = document.getElementById('chart-img');
+    const empty = document.getElementById('chart-empty');
+    const res   = await fetch(`${API}/api/chart`);
+    if (!res.ok) { img.style.display='none'; empty.style.display='block'; return; }
+    const blob  = await res.blob();
+    img.src     = URL.createObjectURL(blob);
+    img.style.display  = 'block';
+    empty.style.display = 'none';
+  }
+
+  // ── 캘린더 ───────────────────────────────────────
+  const DAY_NAMES = ['일','월','화','수','목','금','토'];
+
+  async function loadCalendar() {
+    const res  = await fetch(`${API}/api/calendar?year=${calYear}&month=${calMonth}`);
+    const data = await res.json();
+    renderCalendar(data);
+  }
+
+  function renderCalendar(data) {
+    const grid = document.getElementById('cal-grid');
+    const now  = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+
+    document.getElementById('cal-label').textContent =
+      `${data.year}년 ${data.month}월`;
+
+    let html = DAY_NAMES.map(d =>
+      `<div class="cal-day-name">${d}</div>`).join('');
+
+    const deadlineToday = (day) => {
+      const ds = `${data.year}-${String(data.month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      return ds < todayStr;
+    };
+
+    data.weeks.forEach(week => {
+      week.forEach((cell, wi) => {
+        if (cell.day === null) {
+          html += `<div class="cal-cell empty"></div>`;
+          return;
+        }
+        const ds    = `${data.year}-${String(data.month).padStart(2,'0')}-${String(cell.day).padStart(2,'0')}`;
+        const isToday = ds === todayStr;
+        const numClass = wi===0 ? 'sun' : wi===6 ? 'sat' : '';
+        const dotHtml = cell.tasks.map(t => {
+          const over = deadlineToday(cell.day) ? 'overdue' : '';
+          return `<span class="cal-task-dot ${over}" title="${escHtml(t)}">${escHtml(t)}</span>`;
+        }).join('');
+
+        html += `
+          <div class="cal-cell ${isToday?'today':''}"
+               onclick="clickDate(${cell.day},${data.year},${data.month})">
+            <div class="cal-day-num ${numClass}">${cell.day}</div>
+            ${dotHtml}
+          </div>`;
+      });
+    });
+
+    grid.innerHTML = html;
+  }
+
+  function changeMonth(delta) {
+    calMonth += delta;
+    if (calMonth > 12) { calMonth = 1;  calYear++; }
+    if (calMonth < 1)  { calMonth = 12; calYear--; }
+    loadCalendar();
+  }
+  function goToday() {
+    const now = new Date();
+    calYear   = now.getFullYear();
+    calMonth  = now.getMonth() + 1;
+    loadCalendar();
+  }
+
+  // ── 날짜 클릭 모달 ───────────────────────────────
+  async function clickDate(day, year, month) {
+    const res  = await fetch(`${API}/api/click_date?day=${day}&year=${year}&month=${month}`);
+    const data = await res.json();
+
+    document.getElementById('modal-date-title').textContent =
+      `${data.date} 마감 태스크`;
+
+    const el = document.getElementById('modal-tasks');
+    if (!data.tasks || data.tasks.length === 0) {
+      el.innerHTML = '<div style="color:var(--muted);font-size:.85rem;">해당 날짜에 마감 항목 없음</div>';
+    } else {
+      el.innerHTML = data.tasks.map(t => `
+        <div class="modal-task-item">
+          <div class="task-title">${escHtml(t.title)}</div>
+          <div class="task-dead">마감: ${t.deadline}</div>
+          <div class="progress-wrap">
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" style="width:${t.progress}%"></div>
+            </div>
+            <div class="pct">${t.progress}%</div>
+          </div>
+        </div>`).join('');
+    }
+    document.getElementById('date-modal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('date-modal').classList.remove('open');
+  }
+  document.getElementById('date-modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+</script>
+</body>
+</html>
