@@ -146,9 +146,36 @@ async def edit_todo(req: EditRequest):
         deadline[title_key] = req.new_deadline
     if req.new_progress is not None:
         clearRate[title_key] = req.new_progress
+        # 달성률 변경 시 완료 ↔ 미완료 이동
+        if req.new_progress == 100:
+            if title_key in incomplete:
+                incomplete.remove(title_key)
+            if title_key not in completed:
+                completed.append(title_key)
+        else:
+            if title_key in completed:
+                completed.remove(title_key)
+            if title_key not in incomplete:
+                incomplete.append(title_key)
 
     _sync_todo_list()
     return {"message": "수정 완료", "item": result}
+
+
+@app.delete("/api/delete/{title}")
+async def delete_todo(title: str):
+    """제목으로 할 일 삭제"""
+    if title not in incomplete and title not in completed:
+        raise HTTPException(status_code=404, detail=f"'{title}' 항목을 찾을 수 없습니다.")
+
+    for lst in [incomplete, completed]:
+        if title in lst:
+            lst.remove(title)
+    deadline.pop(title, None)
+    clearRate.pop(title, None)
+    _sync_todo_list()
+
+    return {"message": f"'{title}' 삭제 완료"}
 
 
 @app.get("/api/todos")

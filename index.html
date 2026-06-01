@@ -101,8 +101,14 @@
     }
     .task-item:hover { border-color: var(--accent); }
     .task-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .task-title { font-size: .88rem; font-weight: 600; }
+    .task-title { font-size: .88rem; font-weight: 600; flex: 1; min-width: 0; }
     .task-dead  { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+    .btn-del {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: .9rem; padding: 2px 5px; border-radius: 5px; flex-shrink: 0;
+      transition: color .15s, background .15s;
+    }
+    .btn-del:hover { color: var(--danger); background: #3b1217; }
     .progress-wrap { margin-top: 6px; }
     .progress-bar-bg {
       background: #2a2d40; border-radius: 99px; height: 6px; overflow: hidden;
@@ -384,11 +390,13 @@
 
   function taskCard(t, idx, isDone) {
     const fillClass = isDone ? 'done' : '';
+    const titleEsc = escHtml(t.title);
     return `
       <div class="task-item">
         <div class="task-row">
-          <span class="task-title">${escHtml(t.title)}</span>
+          <span class="task-title">${titleEsc}</span>
           <span class="chip ${isDone ? 'chip-done' : 'chip-active'}">${isDone ? '완료' : '진행'}</span>
+          <button class="btn-del" title="삭제" onclick="deleteTodo('${titleEsc}')">&#10005;</button>
         </div>
         <div class="task-dead">마감: ${t.deadline || '미설정'} &nbsp;|&nbsp; 인덱스: ${idx}</div>
         <div class="progress-wrap">
@@ -492,6 +500,15 @@
     document.getElementById('edit-title').value    = '';
     document.getElementById('edit-deadline').value = '';
     document.getElementById('edit-progress').value = '';
+    refreshAll();
+  }
+
+  // ── 삭제 ─────────────────────────────────────────
+  async function deleteTodo(title) {
+    if (!confirm(`'${title}' 을(를) 삭제할까요?`)) return;
+    const res  = await fetch(`${API}/api/delete/${encodeURIComponent(title)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) { alert(data.detail || '삭제 오류'); return; }
     refreshAll();
   }
 
